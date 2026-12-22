@@ -1,0 +1,14 @@
+# Local build artifacts
+/hostbom
+/hostbom.exe
+/bin/
+/dist/
+
+# Host inventory exports can contain sensitive system details.
+/out/
+*.snapshot.json
+*.inventory.json
+*.cdx.json
+bom.json
+hostbom.json
+.DS_Store
