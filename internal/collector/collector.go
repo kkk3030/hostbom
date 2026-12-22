@@ -10,19 +10,33 @@ import (
 
 // Collect obtains the minimum initial inventory without a network request.
 func Collect(ctx context.Context, version string) model.Snapshot {
+	return CollectProject(ctx, version, "")
+}
+
+func CollectProject(ctx context.Context, version, project string) model.Snapshot {
 	platform := model.Platform{OS: runtime.GOOS, ScannerArch: runtime.GOARCH}
 	platform, osCoverage := collectOS(ctx, platform)
+	hardware, hardwareCoverage := collectHardware(ctx, platform.OS)
+	apps, appCoverage := collectApplications(ctx, platform.OS)
+	packages, packageCoverage := collectPackages(ctx, platform.OS)
 
-	return model.Snapshot{
-		SchemaVersion:  "0.1",
+	s := model.Snapshot{
+		SchemaVersion:  "0.3",
 		ScannerVersion: version,
 		CollectedAt:    time.Now().UTC().Format(time.RFC3339),
 		Platform:       platform,
+		Hardware:       hardware,
+		Applications:   apps,
+		Packages:       packages,
 		Coverage: []model.Coverage{
 			osCoverage,
-			{Area: "applications", Status: "not_implemented"},
-			{Area: "packages", Status: "not_implemented"},
-			{Area: "hardware", Status: "not_implemented"},
+			appCoverage,
+			packageCoverage,
+			hardwareCoverage,
 		},
 	}
+	if platform.OS == "darwin" {
+		extended(ctx, &s, project)
+	}
+	return s
 }

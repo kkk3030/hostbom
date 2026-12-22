@@ -13,8 +13,8 @@ func TestScan(t *testing.T) {
 	code := run([]string{"scan"}, &out, &stderr, func() model.Snapshot {
 		return model.Snapshot{
 			SchemaVersion: "0.1",
-			Platform: model.Platform{OS: "darwin", ScannerArch: "arm64"},
-			Coverage: []model.Coverage{{Area: "applications", Status: "not_implemented"}},
+			Platform:      model.Platform{OS: "darwin", ScannerArch: "arm64"},
+			Coverage:      []model.Coverage{{Area: "applications", Status: "not_implemented"}},
 		}
 	})
 	if code != 0 {
@@ -41,5 +41,31 @@ func TestUnknownCommand(t *testing.T) {
 	})
 	if code == 0 {
 		t.Fatal("unknown command succeeded")
+	}
+}
+
+func TestCheck(t *testing.T) {
+	s := model.Snapshot{Platform: model.Platform{OS: "darwin", OSVersion: "15", OSBuild: "test"}, Hardware: &model.Hardware{Model: "Test", MemoryBytes: 1024}, Applications: []model.Application{{Name: "PrivateExample", Version: "1", BundleID: "test.app"}}}
+	var out bytes.Buffer
+	collect := func() model.Snapshot { return s }
+	if run([]string{"check"}, &out, &out, collect) != 0 || bytes.Contains(out.Bytes(), []byte("PrivateExample")) {
+		t.Fatal(out.String())
+	}
+	s.Applications = nil
+	if run([]string{"check"}, &out, &out, collect) != 1 {
+		t.Fatal("missing applications should fail")
+	}
+}
+
+func TestBOM(t *testing.T) {
+	s := model.Snapshot{Platform: model.Platform{OS: "darwin"}, Applications: []model.Application{{Name: "demo"}, {Name: "demo"}}, Details: map[string][]model.Item{"dns": {{Name: "private"}}}}
+	var out bytes.Buffer
+	code := run([]string{"cyclonedx"}, &out, &out, func() model.Snapshot { return s })
+	var result struct {
+		Components []component
+		BomFormat  string
+	}
+	if code != 0 || json.Unmarshal(out.Bytes(), &result) != nil || result.BomFormat != "CycloneDX" || len(result.Components) != 2 || bytes.Contains(out.Bytes(), []byte("private")) {
+		t.Fatal(out.String())
 	}
 }
