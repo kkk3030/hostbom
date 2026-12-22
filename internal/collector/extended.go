@@ -171,6 +171,9 @@ func (r report) system() {
 		if why == "" && len(items) == 0 {
 			why = "no_matching_output"
 		}
+		if q.area == "receipts" && len(items) > 0 {
+			why = r.receipts(items)
+		}
 		r.record(q.area, q.cmd, items, why)
 	}
 }

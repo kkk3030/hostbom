@@ -17,7 +17,7 @@ flowchart TD
     Linux --> Normalize
     Normalize --> Privacy[Privacy filter]
     Privacy --> JSON[Local JSON inventory]
-    Privacy --> CDX[CycloneDX BOM - planned]
+    Privacy --> CDX[CycloneDX 1.6 JSON]
 ```
 
 ## Scope
@@ -31,7 +31,7 @@ flowchart TD
 | Output | JSON with coverage metadata | CycloneDX JSON; consider CSV |
 | Network | No external calls | Optional import/export interoperability only |
 
-The current scaffold collects only platform metadata and macOS version/build. All other rows describe planned work.
+The table records the initial plan. See the [current collection scope](../README.en.md) and [open design questions and quality criteria (Japanese)](considerations.md) for the v0.4 development baseline.
 
 ## Data model and coverage
 

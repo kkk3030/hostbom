@@ -21,7 +21,7 @@ func CollectProject(ctx context.Context, version, project string) model.Snapshot
 	packages, packageCoverage := collectPackages(ctx, platform.OS)
 
 	s := model.Snapshot{
-		SchemaVersion:  "0.3",
+		SchemaVersion:  "0.4",
 		ScannerVersion: version,
 		CollectedAt:    time.Now().UTC().Format(time.RFC3339),
 		Platform:       platform,
@@ -37,6 +37,7 @@ func CollectProject(ctx context.Context, version, project string) model.Snapshot
 	}
 	if platform.OS == "darwin" {
 		extended(ctx, &s, project)
+		labelVersions(s.Details)
 	}
 	return s
 }

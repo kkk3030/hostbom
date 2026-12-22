@@ -1,7 +1,6 @@
 package collector
 
 import (
-	"debug/macho"
 	"encoding/json"
 	"io"
 	"os"
@@ -29,41 +28,6 @@ func metadata(path string) (item, bool) {
 		return item{}, false
 	}
 	return item{Name: m.Name, Version: m.Version}, true
-}
-
-func imports(path string) ([]item, error) {
-	var result []item
-	seen := map[string]bool{}
-	add := func(f *macho.File) error {
-		libs, err := f.ImportedLibraries()
-		for _, lib := range libs {
-			name := filepath.Base(lib)
-			if !seen[name] {
-				result = append(result, item{Name: name, Value: filepath.Base(filepath.Dir(filepath.Dir(filepath.Dir(path))))})
-				seen[name] = true
-			}
-		}
-		return err
-	}
-	fat, err := macho.OpenFat(path)
-	if err == nil {
-		defer fat.Close()
-		for _, arch := range fat.Arches {
-			if err := add(arch.File); err != nil {
-				return result, err
-			}
-		}
-		return result, nil
-	}
-	if err != macho.ErrNotFat {
-		return nil, err
-	}
-	f, err := macho.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	return result, add(f)
 }
 
 func (r report) files() {
@@ -105,6 +69,8 @@ func (r report) files() {
 				name := filepath.Base(path)
 				it := item{Name: name}
 				switch q.area {
+				case "frameworks", "libraries":
+					it = library(path)
 				case "imports":
 					if !info.Mode().IsRegular() || info.Mode()&0111 == 0 {
 						continue
@@ -127,7 +93,7 @@ func (r report) files() {
 						if err != nil || json.Unmarshal(b, &m) != nil || !strings.Contains(m.NSExtension.Point, "safari") {
 							continue
 						}
-						it = item{Name: m.CFBundleIdentifier, Version: m.CFBundleShortVersionString}
+						it = item{Name: m.CFBundleIdentifier, Version: m.CFBundleShortVersionString, VersionSource: "CFBundleShortVersionString"}
 					} else if strings.HasSuffix(name, ".json") {
 						if !info.Mode().IsRegular() {
 							continue
@@ -143,6 +109,9 @@ func (r report) files() {
 					it = item{Name: strings.TrimPrefix(filepath.Ext(name), "."), Value: "bundle_detected"}
 				case "go":
 					it.Name, it.Version, _ = strings.Cut(name, "@")
+					if it.Version != "" {
+						it.VersionSource = "directory"
+					}
 				case "java", "python", "ruby", "rust":
 					for _, suffix := range []string{".jar", ".dist-info", ".gemspec", ".jdk"} {
 						name = strings.TrimSuffix(name, suffix)
@@ -150,6 +119,7 @@ func (r report) files() {
 					if m := versionSuffix.FindStringSubmatch(name); m != nil {
 						it.Name = m[1]
 						it.Version = m[2]
+						it.VersionSource = "filename"
 					}
 				}
 				items = append(items, it)

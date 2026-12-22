@@ -69,3 +69,15 @@ func TestBOM(t *testing.T) {
 		t.Fatal(out.String())
 	}
 }
+
+func TestVersionSummary(t *testing.T) {
+	var out, summary bytes.Buffer
+	code := run([]string{"scan-report"}, &out, &summary, func() model.Snapshot {
+		return model.Snapshot{Details: map[string][]model.Item{"libraries": {
+			{Name: "PrivateExample", Version: "1"}, {Version: "2", VersionSource: "filename"}, {Build: "3"}, {MachO: "internal"}, {},
+		}}}
+	})
+	if code != 0 || !json.Valid(out.Bytes()) || bytes.Contains(summary.Bytes(), []byte("PrivateExample")) || !bytes.Contains(summary.Bytes(), []byte("libraries | 5 | 1 | 1 | 1 | 1 | 1")) {
+		t.Fatal(summary.String())
+	}
+}

@@ -1,111 +1,101 @@
 # HostBOM
 
-HostBOM is a local-first host inventory and SBOM generation project. Its goal is to collect the configuration of a computer and export a portable, machine-readable inventory.
+**日本語** · [English](README.en.md)
 
-> **Status:** Initial development. Partial macOS inventory and CycloneDX 1.6 JSON export.
+[開発方針・検討事項と品質基準](docs/considerations.md)
 
-## Goals
+HostBOM は、Mac に入っているアプリやライブラリ、OS、ハードウェア、セキュリティ設定を調べるコマンドラインツールです。構成全体を JSON に、ソフトウェアの一覧を **CycloneDX 1.6 JSON** に出力できます。
 
-- Collect operating system, hardware, installed applications, and package metadata.
-- Normalize information across macOS, Windows, and Linux.
-- Export a local JSON inventory and a CycloneDX BOM.
-- Report collection coverage, missing permissions, and unsupported components rather than implying a complete inventory.
-- Run on demand without a server, persistent agent, or external network calls.
+スキャンは手動で実行し、結果は端末内で処理します。常駐、自動送信、CVE 照合、修正は行いません。**バージョンが不明な項目は、脆弱性の有無も未判定です。**
 
-## Non-goals
+## Mac で始める
 
-- CVE matching, vulnerability databases, and vulnerability lifecycle management.
-- Endpoint monitoring, malware detection, remote management, or automatic remediation.
-- Collecting secrets, credentials, browsing history, or document contents.
-- Claiming exhaustive coverage of every installed component.
+macOS 12 以降の Apple Silicon・Intel Mac を対象に開発中です。Windows・Linux では収集範囲が限られます。
 
-An external scanner can consume the exported BOM when vulnerability assessment is needed.
+### 実行ファイル入りの v0.4 開発版 ZIP をお持ちの方
 
-## Initial development
+1. ZIP 全体を展開し、`Start.command` と `bin` フォルダを同じ場所に置きます。
+2. `Start.command` をダブルクリックします。Go や管理者権限は不要です。
+3. 数分待つと Finder が開き、集計ファイル `versions.txt` が選択されます。詳細な `inventory.json` も同じフォルダにあります。実行ごとにホーム直下に新しい `HostBOM-…` フォルダを作ります。
 
-macOS is the first target. Windows and Linux are planned after the collection model and output format stabilize.
+開発版は Apple 未公証です。起動が制限された場合は、下の手順でソースからビルドできます。GitHub の **Code → Download ZIP** はソースコードの配布です。
 
-```sh
-go run ./cmd/hostbom help
-go run ./cmd/hostbom scan
-```
+### GitHub から使う方
 
-On macOS, scan reports the OS version and build, hardware model (`hardware.model`) and physical memory in bytes (`hardware.memory_bytes`). Missing fields are omitted. Hardware coverage is `collected` for both fields, `partial` for one, and `unavailable` for neither. Other platforms report `not_implemented` for hardware.
-
-On macOS, `scan` looks for .app directories under `/Applications` and `/System/Applications`, skipping symlinks and embedded apps. It reads Info.plist with plutil and reports name, version and bundle_id without installation paths. A missing version or identifier, traversal error or timeout makes coverage partial. If neither root can be scanned, coverage is unavailable. Empty lists are omitted.
-
-Do not commit real host inventory exports: they may contain identifying or security-relevant metadata.
-
-## Documentation
-
-- [Architecture and scope](docs/architecture.md)
-- [Contribution guidance](CONTRIBUTING.md)
-
-## 日本語概要
-
-PC全体の構成情報を収集し、標準化して出力するローカル完結型ツールを目指します。最初はmacOSから開発し、Windows・Linuxへ段階的に拡張します。脆弱性管理機能は対象外です。
-
-## License
-
-Not yet selected. The repository is public, but an open-source license will be chosen before an official release.
-
-## MacBookでの動作確認
-
-macOS 12以降で、展開したフォルダからターミナルで `./hostbom check` を実行します。Goや管理者権限は不要です。開発用ビルドはAppleの公証を受けていません。起動が制限される場合は、同梱のsourceでGo 1.22以降を使い、次の手順で確認できます。
+Git と Go 1.22 以降があれば、ターミナルで次のコマンドを実行します。初回ビルド時に依存モジュールのダウンロードが必要な場合があります。
 
 ```sh
-cd source
-go test ./...
-go run ./cmd/hostbom check
-```
-
-PASS（終了コード0）はOSバージョン・ビルド、機種、メモリ容量と、少なくとも1件のアプリ名・バージョン・識別子を取得できたことを示します。FAIL（1）は必要な情報が不足、SKIP（2）はmacOS以外です。partialは一部取得、unavailableは取得不可です。全件取得は保証しません。
-
-Homebrewは任意です。/opt/homebrew と /usr/local の Cellar と Caskroom のディレクトリ名から種類・名前・バージョンを推定します。残存ディレクトリを含むことがあり、独自のインストール先は対象外です。brew は実行しません。
-
-詳細は `./hostbom scan` で表示できます。アプリ一覧などを含むため、共有する場合は check の結果だけにしてください。
-
-## 0.2 の拡張項目
-
-`./hostbom check` は全収集処理を実行し、状態・件数・理由だけを表示します。PASS は基本項目だけの判定です。拡張処理には最大120秒のコンテキスト期限を設定しています。ファイル操作等で超える場合があります。
-
-```sh
-umask 077
-./hostbom scan > inventory.json
-./hostbom cyclonedx > bom.cdx.json
-```
-
-各コマンドは別々に収集します。scan の details は次の情報を含みます。DNSやソフトウェア名などを含むため、出力ファイルは非公開で保管してください。
-
-- system_profiler の CPU・GPU・ストレージ・NVMe・USB・ファームウェアの選択項目とインストール履歴。pkgutil のレシートIDは現在のインストールを保証しません。
-- システムと標準アプリの Framework・dylib、主要フォルダのアプリ実行ファイルから読み取った Mach-O の直接参照名。imports の value は参照元です。静的リンク、実行時ロード、共有キャッシュ内部、推移的な依存の解決は対象外です。
-- Python、npm、Java、Ruby、Go、Rust の標準配置の一部。キャッシュ・ファイル名からの推定を含み、プロジェクト内や任意の仮想環境は探索しません。
-- ロード済み拡張、launchctl の現在のドメイン、LaunchAgents・LaunchDaemons のファイル名。ログイン項目全体は含みません。
-- インターフェース名・MTU・フラグ、DNSサーバー、SIP、FileVault、ファイアウォール、Gatekeeperの状態。
-- Chrome・Edge・Brave・Firefox・Safariの拡張候補。有効状態は判定しません。
-- Dockerのローカルソケットでイメージとコンテナの一覧を読みます。イメージIDの短縮値とコンテナの状態だけを残します。VMware Fusion・Parallels・VirtualBox・UTMは標準フォルダ内の形式別検出のみです。内部にはアクセスしません。
-
-collected は指定した取得処理の成功を示します。selected_paths_only は限定した場所だけの調査、no_visible_matches は未検出です。権限不足で見えない場合もあります。command_failed はコマンド失敗、timeout は時間切れ、no_matching_output は解析できる行がないことを示します。
-
-CycloneDX 1.6 JSON は OS、アプリ、Homebrew、Python・npm・Ruby、Framework・dylib の抜粋です。ファイル名から推定した候補を含みます。未解決の依存関係、設定、機器、インストール履歴は含みません。脆弱性の判定は行いません。
-
-## 0.3 開発環境と内蔵コンポーネント
-
-macOS で展開したフォルダから実行します。通常は標準配置だけを調べます。特定の開発プロジェクトを追加するときだけ、末尾に `--project` とそのディレクトリを指定します。自分が管理する信頼できるプロジェクトに限定してください。
-
-```sh
+git clone https://github.com/kkk3030/hostbom.git
+cd hostbom
+go build -o hostbom ./cmd/hostbom
 ./hostbom version
 ./hostbom check
-umask 077
-./hostbom scan > inventory.json
-./hostbom cyclonedx > bom.cdx.json
-./hostbom check --project "$HOME/Projects/demo"
 ```
 
-- bundled_java は JDK/JRE の release と JAR の Maven メタデータを読み、なければファイル名から推定します。java_cache は Maven・Gradle のキャッシュです。
-- go_build は Mach-O 内の Go ビルド情報、rust_build は cargo-auditable 形式の圧縮メタデータを読みます。通常の Rust バイナリでは依存情報が残らない場合があります。
-- browser_extensions は Chrome、Chrome Beta、Chromium、Edge、Brave、Vivaldi、Arc、Firefox の選択したプロファイル内の ID とバージョンを記録します。設定上の有効状態が不明なら unknown です。番号はスキャン内の区別用です。Safari は safari_extensions に分離し、有効状態は判定しません。閲覧履歴・Cookie は対象外です。
-- node_runtime は Electron、Node、package.json、app.asar 内のパッケージを対象にします。venv は Python の仮想環境の印と dist-info、dotnet は .deps.json と Mono などのファイル、php は実行ファイル等、composer_installed は Composer installed.json、bundled_libraries はライブラリのファイル名等です。
-- Cargo.lock と composer.lock は cargo_lock、composer_lock に記録します。これらと java_cache は CycloneDX に含めません。SBOM は候補を含む一覧で、依存関係の完全なグラフは生成しません。
-- 追加探索には60秒、ルートごとに30万エントリの上限があります。リンクは再帰探索しません。拡張項目は not_detected（対象範囲で未検出）、permission_denied、parse_error、unsupported（制限超過を含む）、timeout を区別します。一部取得時は partial と理由を表示します。探索全体のエラーは複数の関連カテゴリに表示される場合があります。
-- check の PASS は従来どおり基本項目のみです。scan と cyclonedx は非公開のモジュール名や拡張IDを含む可能性があるので、結果の共有には check を使ってください。
+ソース ZIP の場合は、展開した `go.mod` のあるフォルダで `go build` 以降を実行します。利用できるコマンドは `./hostbom help` で確認できます。**v0.3 では `scan-report` は使えません。** バージョン集計は v0.4 開発版で追加しました。
+
+`check` は実際に収集を行い、結果の概要を表示します。`PASS` は OS の版とビルド、機種、メモリ容量、少なくとも 1 件のアプリ名・版・識別子が取得できたことを示します。全項目の取得や安全性を保証しません。
+
+## 目的別の使い方
+
+| 目的 | コマンド |
+| --- | --- |
+| 取得状況を確認 | `./hostbom check` |
+| 詳細な構成情報を表示 | `./hostbom scan` |
+| ソフトウェア部品表（SBOM）を表示 | `./hostbom cyclonedx` |
+| 信頼できる開発プロジェクトも調査 | `./hostbom check --project "$HOME/Projects/demo"` |
+
+`--project` は `check`、`scan`、`cyclonedx` で使えます。例のパスを実在するプロジェクトに置き換えてください。
+
+### 結果を保存する
+
+リポジトリの外に非公開の保存先を作ります。各コマンドは個別にスキャンします。
+
+```sh
+umask 077
+out=$(mktemp -d "$HOME/HostBOM-XXXXXX")
+./hostbom scan > "$out/inventory.json"
+./hostbom cyclonedx > "$out/bom.cdx.json"
+echo "$out"
+```
+
+v0.4 で詳細と集計を同じスキャンから保存するには、上の `scan` 行を次の行に置き換えます。`scan-report` は標準出力に JSON、標準エラー出力に日本語の集計を書きます。
+
+```sh
+./hostbom scan-report > "$out/inventory.json" 2> "$out/versions.txt"
+```
+
+## 何を収集するか
+
+| 分類 | 主な対象と制約 |
+| --- | --- |
+| OS・ハードウェア | macOS の版とビルド、機種、CPU、GPU、メモリ、ストレージ、NVMe、USB、ファームウェアの一部 |
+| アプリ・パッケージ | 標準のアプリフォルダ、Homebrew の Cellar と Caskroom、pkg レシート、インストール履歴。履歴には削除済みの項目も含まれます |
+| ライブラリ | Framework、dylib、アプリ内蔵ライブラリ、Mach-O の直接参照。静的リンクや実行時ロードは完全に復元できません |
+| 開発環境 | Python 仮想環境、npm、Electron、Java、Go、Rust、Ruby、.NET、Mono、PHP、Composer。キャッシュやロックファイルは利用中の証明にはなりません |
+| ブラウザ・仮想環境 | Chromium 系、Firefox、Safari の拡張候補、ローカル Docker ソケットから取得する一覧、仮想マシンのファイル形式。ゲスト OS 内部は調べません |
+| システム設定 | サービス、自動起動設定、カーネル・システム拡張、ネットワーク、DNS、SIP、FileVault、ファイアウォール、Gatekeeper |
+
+`inventory.json` の `coverage` でカテゴリ別の状態と理由を確認できます。`collected` は対象処理の成功、`partial` は限定的な取得、`not_detected` は探索範囲内で未検出、`unavailable` は取得できなかったことを示します。権限不足、解析失敗、時間切れなどは状態や `reason` に表示される場合があります。
+
+CycloneDX 出力には、OS、アプリ、パッケージ、ライブラリなどの一部を収録します。設定、インストール履歴、未解決の参照は除外します。依存関係の完全なグラフは生成しません。
+
+## v0.4 のバージョン集計の読み方
+
+| 集計欄 | 意味 |
+| --- | --- |
+| 版あり | メタデータなどから取得した版。pkg レシートは記録時点の版です |
+| 名前・配置から推定 | ファイル名や Homebrew のディレクトリ名などから推定した版 |
+| ビルド番号のみ | `CFBundleVersion` のみ判明し、製品版は不明 |
+| Mach-O 番号のみ | バイナリ内部の番号のみ判明。`imports` はリンク時点の参照です |
+| 不明 | 利用できる版情報なし |
+
+たとえば、Framework の `version` が `2.1`、`build` が `410` の場合、製品版は `2.1` です。`version_source` に取得元を記録します。`build` や `macho_versions` を製品版の代わりに SBOM に書き込むことはありません。同じ部品が複数のアプリから参照されるため、件数の合計は固有の製品数とは異なります。
+
+## プライバシーと開発
+
+構成情報にはアプリ名、拡張 ID、社内モジュール名、DNS 設定などが含まれます。**実機の JSON や SBOM を公開リポジトリや Issue に貼り付けないでください。** 相談には正常終了後の集計を使い、共有前に内容を確認してください。
+
+変更後は `go test ./...` と `go vet ./...` を実行してください。[設計方針](docs/architecture.md) · [コントリビューションガイド](CONTRIBUTING.md)
+
+ライセンスは未選定です。

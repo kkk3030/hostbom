@@ -49,7 +49,7 @@ func scanBrew(ctx context.Context, prefixes ...string) ([]model.Package, model.C
 				}
 				for _, v := range versions {
 					if v.IsDir() && !strings.HasPrefix(v.Name(), ".") {
-						packages = append(packages, model.Package{Kind: store.kind, Name: entry.Name(), Version: v.Name()})
+						packages = append(packages, model.Package{Kind: store.kind, Name: entry.Name(), Version: v.Name(), VersionSource: "homebrew_directory"})
 					}
 				}
 			}

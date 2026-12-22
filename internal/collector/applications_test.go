@@ -25,7 +25,7 @@ func TestScanApps(t *testing.T) {
 	read := func(_ context.Context, path string) ([]byte, error) { return os.ReadFile(path) }
 	ctx := context.Background()
 	apps, c := scanApps(ctx, []string{root}, read)
-	if c.Status != "collected" || len(apps) != 1 || apps[0] != (model.Application{Name: "Demo", Version: "1.2", BundleID: "org.example.demo"}) {
+	if c.Status != "collected" || len(apps) != 1 || apps[0] != (model.Application{Name: "Demo", Version: "1.2", Build: "42", VersionSource: "CFBundleShortVersionString", BundleID: "org.example.demo"}) {
 		t.Fatalf("%+v %+v", apps, c)
 	}
 	fixture("Z.app", "invalid")

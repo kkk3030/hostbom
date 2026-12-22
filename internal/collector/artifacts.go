@@ -50,14 +50,14 @@ func (e *evidence) jar(path string) {
 			if props["groupId"] != "" {
 				name = props["groupId"] + ":" + name
 			}
-			e.add(name, props["version"], owner(path))
+			e.insert(item{Name: name, Version: cleanVersion(props["version"]), VersionSource: "pom.properties", Value: owner(path)})
 			found = true
 		}
 	}
 	if !found {
 		name := strings.TrimSuffix(filepath.Base(path), ".jar")
 		if m := versionSuffix.FindStringSubmatch(name); m != nil {
-			e.add(m[1], m[2], owner(path))
+			e.insert(item{Name: m[1], Version: m[2], VersionSource: "filename", Value: owner(path)})
 		} else {
 			e.add(name, "", owner(path))
 		}

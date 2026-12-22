@@ -112,7 +112,11 @@ func readApp(ctx context.Context, path string, read func(context.Context, string
 	if name := field("CFBundleDisplayName", "CFBundleName"); name != "" {
 		app.Name = name
 	}
-	app.Version = field("CFBundleShortVersionString", "CFBundleVersion")
+	app.Version = cleanVersion(field("CFBundleShortVersionString"))
+	app.Build = cleanVersion(field("CFBundleVersion"))
+	if app.Version != "" {
+		app.VersionSource = "CFBundleShortVersionString"
+	}
 	app.BundleID = field("CFBundleIdentifier")
 	return app
 }

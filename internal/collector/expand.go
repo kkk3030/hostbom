@@ -23,6 +23,12 @@ func (e *evidence) add(name, version, source string) {
 		return
 	}
 	it := item{Name: name, Version: version, Value: source}
+	e.insert(it)
+}
+func (e *evidence) insert(it item) {
+	if strings.HasPrefix(it.Name, "/") || strings.Contains(it.Name, "://") || len(it.Name) > 300 {
+		return
+	}
 	if e.seen == nil {
 		e.seen = map[item]bool{}
 	}
@@ -175,7 +181,7 @@ func (inv inventory) walk(ctx context.Context, root string, issues *evidence) {
 				return filepath.SkipDir
 			}
 			if strings.HasSuffix(n, ".framework") && strings.Contains(path, ".app/") {
-				inv["bundled_libraries"].add(n, "", owner(path))
+				inv["bundled_libraries"].insert(library(path))
 			}
 			return nil
 		}
@@ -199,7 +205,7 @@ func (inv inventory) walk(ctx context.Context, root string, issues *evidence) {
 			inv["bundled_java"].fail(err)
 			for _, line := range strings.Split(string(b), "\n") {
 				if strings.HasPrefix(line, "JAVA_VERSION=") {
-					inv["bundled_java"].add("Java", strings.Trim(line[13:], "\"\r"), owner(path))
+					inv["bundled_java"].insert(item{Name: "Java", Version: cleanVersion(strings.Trim(line[13:], "\"\r")), VersionSource: "release:JAVA_VERSION", Value: owner(path)})
 				}
 			}
 		case n == "Cargo.lock":
@@ -225,7 +231,7 @@ func (inv inventory) walk(ctx context.Context, root string, issues *evidence) {
 				inv["node_runtime"].add(it.Name, it.Version, owner(path))
 			}
 		case strings.HasSuffix(n, ".dylib") || strings.HasSuffix(n, ".so"):
-			inv["bundled_libraries"].add(n, "", owner(path))
+			inv["bundled_libraries"].insert(library(path))
 		default:
 			if filepath.Dir(path) == root || strings.Contains(path, "/MacOS/") || strings.Contains(path, "/bin/") || strings.Contains(path, "/Helpers/") || strings.Contains(path, "/target/release/") || strings.Contains(path, "/target/debug/") {
 				if info, err := d.Info(); err == nil && info.Mode()&0111 != 0 {

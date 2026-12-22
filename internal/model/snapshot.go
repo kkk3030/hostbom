@@ -36,19 +36,26 @@ type Hardware struct {
 }
 
 type Application struct {
-	Name     string `json:"name"`
-	Version  string `json:"version,omitempty"`
-	BundleID string `json:"bundle_id,omitempty"`
+	VersionSource string `json:"version_source,omitempty"`
+	Build         string `json:"build,omitempty"`
+	Name          string `json:"name"`
+	Version       string `json:"version,omitempty"`
+	BundleID      string `json:"bundle_id,omitempty"`
 }
 
 type Package struct {
-	Kind    string `json:"kind"`
-	Name    string `json:"name"`
-	Version string `json:"version"`
+	VersionSource string `json:"version_source,omitempty"`
+	Kind          string `json:"kind"`
+	Name          string `json:"name"`
+	Version       string `json:"version"`
 }
 
 type Item struct {
-	Name    string `json:"name"`
-	Version string `json:"version,omitempty"`
-	Value   string `json:"value,omitempty"`
+	VersionSource string `json:"version_source,omitempty"`
+	Build         string `json:"build,omitempty"`
+	BundleID      string `json:"bundle_id,omitempty"`
+	MachO         string `json:"macho_versions,omitempty"`
+	Name          string `json:"name"`
+	Version       string `json:"version,omitempty"`
+	Value         string `json:"value,omitempty"`
 }
